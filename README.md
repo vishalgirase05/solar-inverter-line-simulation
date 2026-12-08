@@ -85,10 +85,6 @@ python/         SimPy model, results.txt, plots/
 dist/           single-file build of the web simulator
 ```
 
-## Licence
-
-The code is released under the [MIT Licence](LICENSE).
-
 ## Credits
 
 Final-year B.Tech project, Department of Robotics & Automation, K. K. Wagh Institute of Engineering Education and Research, Nashik (2026-27). Guide: Prof. M. Badhe.
