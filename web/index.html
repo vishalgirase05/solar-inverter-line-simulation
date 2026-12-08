@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inverter Line Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: an engineering model shown in a viva, exact and calm
+   IDEA the line's own HMI mimic screen: machine frames, conveyors, pallets, contactor lamps
+   PICTURE the whole line drawn as in Fig. 6, every pallet moving live through the real sequence
+   COLOUR aluminium panel on white, navy machine frames, steel conveyors; blue working, amber powered/blocked, green aged
+   TYPE IBM Plex Sans throughout, tabular figures in readouts
+   LAYOUT modest title and live readouts across the top, mimic full width, controls under it, charts in a row, validation below */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111315);--ink:light-dark(#14171a,#e8eaed);--mute:light-dark(#5b636d,#9aa3ad);
+--panel:light-dark(#eceef0,#1b1f23);--edge:light-dark(#d3d7dc,#2c3238);--frame:light-dark(#16325c,#7aa2e0);
+--steel:light-dark(#a7afb8,#4a525b);--belt:light-dark(#c9ced4,#30363d);--pal:light-dark(#6f7882,#8a939d);
+--work:light-dark(#2f6fdd,#5b8ff0);--amber:light-dark(#e0a100,#e0a100);--green:light-dark(#1f9d55,#3cb371);
+--idle:light-dark(#c4c9cf,#3a4047);--red:light-dark(#d93b30,#f0645a);--acc:#ff4f00;--inv:light-dark(#ffffff,#dfe3e8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,3.6vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font-size:21px;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+.clock{font-size:clamp(28px,3.4vw,40px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;line-height:1}
+.clock small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);border-radius:8px;overflow:hidden;margin-top:18px}
+.k{background:var(--bg);padding:10px 14px}
+.k b{display:block;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.k span{font-size:13px;color:var(--mute)}
+.k.hot b{color:var(--acc)}
+.vbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:16px}
+.v3d{position:relative;height:clamp(420px,64vh,720px);border-radius:10px;overflow:hidden;margin-top:10px;background:#e9ecee;border:1px solid var(--edge);touch-action:none}
+.v3d canvas{display:block;width:100%;height:100%}
+.legend3d{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:3px;background:rgba(255,255,255,.88);color:#14171a;font-size:13px;padding:8px 10px;border-radius:8px;pointer-events:none}
+.legend3d i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.hint{position:absolute;right:12px;bottom:8px;margin:0;font-size:13px;color:#3b434c;background:rgba(255,255,255,.8);padding:2px 8px;border-radius:6px;pointer-events:none}
+.mimic[hidden]{display:none}
+@media(max-width:600px){.legend3d{flex-direction:row;flex-wrap:wrap;gap:2px 10px;left:6px;right:6px;top:6px;font-size:12px;padding:5px 8px}.hint{display:none}}
+.mimic{background:var(--panel);border:1px solid var(--edge);border-radius:10px;margin-top:16px;overflow-x:auto}
+.mimic svg{display:block;width:100%;min-width:760px;height:auto}
+svg text{font-family:"IBM Plex Sans",system-ui,sans-serif}
+.lbl{fill:var(--ink);font-size:13px;font-weight:600}
+.sm{fill:var(--mute);font-size:11px}
+.stn{fill:var(--frame);font-size:11px;font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:0;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button[aria-pressed=true]{background:var(--frame);color:var(--bg)}
+.main{background:var(--frame);color:var(--bg);border-radius:8px;min-width:96px;font-weight:600}
+.main:hover{background:var(--frame);opacity:.9}
+.ghost{border:1px solid var(--edge);border-radius:8px}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px 20px;margin-top:16px;padding:16px;border:1px solid var(--edge);border-radius:10px}
+.params label{display:block;font-size:13px;color:var(--mute)}
+.params .v{float:right;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--frame);height:32px}
+select,input[type=text],input[type=number]{font:inherit;font-size:16px;width:100%;min-height:40px;padding:4px 8px;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:6px}
+.little{grid-column:1/-1;font-size:15px;color:var(--ink);border-top:1px solid var(--edge);padding-top:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{border:1px solid var(--edge);border-radius:10px;padding:14px 16px}
+.card p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.fig{position:relative;height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.axis{fill:var(--mute);font-size:12px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.rows{display:grid;gap:3px;max-height:220px;overflow:auto}
+.row{display:grid;grid-template-columns:2.6em minmax(0,1fr) 3.2em;gap:6px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+.bar{display:flex;height:11px;gap:2px}.bar i{display:block;border-radius:2px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 8px;border-radius:6px;opacity:0;transition:opacity .1s;z-index:9;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;margin-top:14px}
+ul.as{margin:8px 0 0;padding-left:18px;font-size:15px}ul.as li{margin-bottom:4px}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+@media(max-width:900px){.grid3,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.clock{text-align:left}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Solar inverter assembly and testing line</h1>
+      <p class="sub">Live discrete-event model of the conveyorised line: 15 assembly stations, a 90-position aging rack (6 lines × 5 panels × 3 pallets, 3 h at rated load), 15 inspection and packing stations (I1–I4) and the empty-pallet return loop.</p>
+    </div>
+    <div class="clock" id="clock">0:00:00<small id="clockNote">simulated time</small></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="vbar">
+    <div class="seg" id="tabs"><button data-v="3d" aria-pressed="true">3D factory</button><button data-v="2d" aria-pressed="false">Line schematic</button></div>
+    <div class="seg" id="cams"><button data-c="overview">Overview</button><button data-c="assembly">Assembly</button><button data-c="rack">Aging rack</button><button data-c="elevator">Elevator 1</button><button data-c="inspection">Inspection</button><button data-c="follow">Follow a pallet</button></div>
+    <button class="ghost" id="lblBtn" aria-pressed="true">Labels on</button>
+  </div>
+  <div class="v3d" id="v3d"><div class="legend3d"><span><i style="background:#3b82f6"></i>Working / assembled</span><span><i style="background:#ffa600"></i>Powered in aging / blocked</span><span><i style="background:#22c55e"></i>3 h aging done</span><span><i style="background:#ef4444"></i>Failed check</span></div><p class="hint">Drag to orbit, scroll or pinch to zoom, right-drag to pan.</p></div>
+  <div class="mimic" id="mimicWrap" hidden><svg id="mimic" viewBox="0 0 1200 650" role="img" aria-label="Animated layout of the line"></svg></div>
+
+  <div class="ctl">
+    <button class="main" id="play">Pause</button>
+    <div class="seg" id="speeds" aria-label="Speed"></div>
+    <button class="ghost" id="skip">+1 h</button>
+    <button class="ghost" id="reset">Reset</button>
+    <div class="seg" id="presets" aria-label="Report scenarios"></div>
+  </div>
+
+  <div class="params" id="params">
+    <div><label for="pStations">Assembly stations <span class="v" id="vStations"></span></label>
+      <select id="pStations"><option value="15">15 (installed, S1–S15)</option><option value="18">18 (report's simulation model)</option></select></div>
+    <div><label for="pMean">Station mean time <span class="v" id="vMean"></span></label><input type="range" id="pMean" min="80" max="160" step="5"></div>
+    <div><label for="pSlow">Slow stations (numbers, comma separated)</label><input type="text" id="pSlow" inputmode="numeric" placeholder="none"></div>
+    <div><label for="pSlowMean">Slow station mean time <span class="v" id="vSlowMean"></span></label><input type="range" id="pSlowMean" min="90" max="200" step="5"></div>
+    <div><label for="pInspN">Inspection stations, Line 4</label><select id="pInspN"><option value="15">15 (installed)</option><option value="4">4 (report's simulation model)</option></select></div>
+    <div><label for="pInsp">Inspection station mean time <span class="v" id="vInsp"></span></label><input type="range" id="pInsp" min="60" max="160" step="5"></div>
+    <div><label for="pAging">Aging time <span class="v" id="vAging"></span></label><input type="range" id="pAging" min="1" max="6" step="0.5"></div>
+    <div><label for="pLines">Aging lines (15 pallets each) <span class="v" id="vLines"></span></label><input type="range" id="pLines" min="3" max="8" step="1"></div>
+    <div><label for="pPallets">Pallets in circulation <span class="v" id="vPallets"></span></label><input type="range" id="pPallets" min="100" max="160" step="2"></div>
+    <div><label for="pFail">Fail rate at functional check <span class="v" id="vFail"></span></label><input type="range" id="pFail" min="0" max="10" step="0.5"></div>
+    <div><label for="pStart">Start from</label><select id="pStart"><option value="6">Running line (6 h warm-up)</option><option value="0">Empty line (cold start)</option></select></div>
+    <div><label for="pSeed">Random seed</label><input type="number" id="pSeed" min="1" max="9999"></div>
+    <div><label for="pKw">Inverter rating <span class="v" id="vKw"></span></label><input type="range" id="pKw" min="1" max="15" step="1"></div>
+    <div class="little" id="little"></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap grid3">
+  <div class="card"><h2 id="hHour">Output per hour</h2><p>Inverters leaving I4 in each hour of the run; dashed line is the rack capacity.</p><div class="fig"><svg id="cHour"></svg></div></div>
+  <div class="card"><h2 id="hRack">Aging rack fill</h2><p>Pallets in the rack and pallets powered, sampled each minute.</p><div class="fig"><svg id="cRack"></svg></div>
+    <div class="leg"><span><i style="background:var(--amber)"></i>In rack</span><span><i style="background:var(--work)"></i>Powered</span></div></div>
+  <div class="card"><h2 id="hSt">Station states</h2><p>Share of run time per station.</p><div class="rows" id="cSt"></div>
+    <div class="leg"><span><i style="background:var(--work)"></i>Working</span><span><i style="background:var(--amber)"></i>Blocked</span><span><i style="background:var(--idle)"></i>Starved or moving</span></div></div>
+</div></div>
+
+<div class="band" style="padding-top:0;background:var(--panel)"><div class="wrap" style="padding-top:clamp(18px,3vw,36px)">
+  <h2 id="hVal">Check against the report's Table 5.2</h2>
+  <p class="sub">The four scenarios from the report, run instantly with this model (seed 11). The report's model had 18 assembly and 4 inspection stations; pick those above to compare like for like. With the installed 15 inspection stations the output is the same and the lead time is about 20 min longer.</p>
+  <div class="two">
+    <div class="scroll"><table id="val"></table></div>
+    <div class="card" style="background:var(--bg)"><h2>Output against the slowest station</h2><p>One station's mean time varied, all others at 110 s. Grey dashed line: min(30, 3600 ÷ cycle).</p><div class="fig"><svg id="cSlow"></svg></div></div>
+  </div>
+  <h2 style="margin-top:26px">Model assumptions</h2>
+  <ul class="as">
+    <li>Each station holds its pallet until the next station is free (stopper and limit-switch logic, no buffer between stations). Task times vary uniformly by ±10 % around the mean, as in Table 5.1.</li>
+    <li>The rack is filled one line at a time, panel by panel. A panel's three pallets are powered together once all three are in place and released together after the aging time (panel-wise switching, FIFO). Elevator 2 always unloads the oldest finished panel first.</li>
+    <li>Transfer times are assumed: conveyor index 6 s, Lifter 1 and 2 12 s, Diverter 1 and 2 8 s, Elevator 1 and 2 15 s per pallet, return conveyors and pop-ups 151 s. These give the 5–12 % transfer-unit load the report quotes.</li>
+    <li>Line 4's 15 stations carry the four inspection functions in groups of 4, 4, 4 and 3: I1 electrical test, I2 functional, I3 visual, I4 label and pack, each station 100 s ±10 %. A unit failing the functional check (end of I2) still travels to the last station, is counted as finished and failed, and goes to repair. Lead time runs from loading at S1 to unloading at I4.</li>
+    <li>"Running line" results are measured over 12 h after a 6 h warm-up from empty, so the rack is already full when the clock starts.</li>
+  </ul>
+  <p class="note">The same model is in the Python file line_sim.py (SimPy) for the report appendix; both give the same scenario results. The 3D view is drawn from the site photos and the Fig. 6 layout; distances are approximate, the timing comes from the model.</p>
+</div></div>
+<div class="tip" id="tip"></div>
+
+<script src="engine.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="view3d.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+function hasGL() { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } }
+const NS = "http://www.w3.org/2000/svg";
+const S = window.LineSim;
+const REPORT = [
+  { name: "Running line, 12 h, stations 110 s", out: 346, ph: "28.8", rack: "87–88", lead: "3 h 48 min" },
+  { name: "Empty line (cold start), 10 h", out: 182, ph: "first 7 in hour 4", rack: "full after ≈3.5 h", lead: "" },
+  { name: "Calibration stations slowed to 140 s, 12 h", out: 301, ph: "24–25", rack: "≈84 % full", lead: "4 h 07 min" },
+  { name: "All stations at 95 s, 12 h", out: 351, ph: "29.3", rack: "98 % full", lead: "" },
+];
+const calib = (n) => (n === 18 ? [15, 16] : [13, 14]);
+const PRESETS = [
+  { label: "Running line", set: { stationMean: 110, slow: [], start: 6 } },
+  { label: "Cold start", set: { stationMean: 110, slow: [], start: 0 } },
+  { label: "Slow calibration", set: { stationMean: 110, slow: "calib", slowMean: 140, start: 6 } },
+  { label: "All at 95 s", set: { stationMean: 95, slow: [], start: 6 } },
+];
+const P = { inspStations: 15, stations: 15, stationMean: 110, slow: [], slowMean: 140, inspMean: 100, agingH: 3, lines: 6, pallets: 124, failRate: 0.02, start: 6, seed: 11, kw: 5 };
+
+let L, G, speed = 60, view = window.View3D && hasGL() ? "3d" : "2d", playing = true, lastT = 0, dirty = 0, simEnd = Infinity;
+
+// ---------- geometry ----------
+const Y_INSP = 70, Y_ASM = 548, Y_RET = 618, X_L1 = 46, X_E2 = 100, X_E1 = 1092, X_L2 = 1030, X_R = 1166, X_D2 = 168;
+const RX0 = 196, SW = 46, SG = 4, PG = 16;
+const rowY = (i) => { const n = L.p.lines, top = 192, bot = 478; return n === 1 ? (top + bot) / 2 : top + i * (bot - top) / (n - 1); };
+const slotX = (s) => RX0 + s * (SW + SG) + Math.floor(s / 3) * (PG - SG) + SW / 2;
+const stX = (i) => { const n = L.p.stations; return 150 + i * (1010 - 150) / (n - 1); };
+const inX = (j) => { const m = L.I.length; return 220 + j * (960 - 220) / Math.max(1, m - 1); };
+function pt(key, pal) {
+  if (key[0] === "S") return [stX(+key.slice(1)), Y_ASM];
+  if (key[0] === "I") return [inX(+key.slice(1)), Y_INSP];
+  if (key.startsWith("E1:")) return [X_E1, rowY(+key.slice(3))];
+  if (key.startsWith("E2:")) return [X_E2, rowY(+key.slice(3))];
+  switch (key) {
+    case "L1": return [X_L1, Y_ASM];
+    case "retEnd": { const q = L.waitL1.indexOf(pal); return q < 0 ? [X_L1, Y_RET] : [X_L1 + Math.min(q, 21) * 50, Y_RET]; }
+    case "D1": case "E1b": return [X_E1, Y_ASM];
+    case "slot": { const s = L.slotPos(pal); return s ? [slotX(s.slot), rowY(s.line)] : [X_E1, Y_ASM]; }
+    case "slotNow": { const s = pal.slotSnap; return s ? [slotX(s.slot), rowY(s.line)] : [X_E2, Y_INSP]; }
+    case "E2t": return [X_E2, Y_INSP];
+    case "D2": return [X_D2, Y_INSP];
+    case "L2": return [X_L2, Y_INSP];
+    case "L2b": return [X_L2, 108];
+    case "R1": return [X_R, 108];
+    case "R2": return [X_R, Y_RET];
+  }
+  return [0, 0];
+}
+function palPos(pal) {
+  const sg = pal.seg, now = L.env.now;
+  if (sg && now < sg.t1 && sg.pts.length > 1) {
+    const f = Math.max(0, (now - sg.t0) / (sg.t1 - sg.t0));
+    const last = sg.pts[sg.pts.length - 1];
+    if (last === "slot" || last === "retEnd") { const c = sg.pts.slice(0, -1).map((k) => pt(k, pal)); c.push(pt(last, pal)); return poly(c, f); }
+    return poly(sg.pts.map((k) => pt(k, pal)), f);
+  }
+  if (pal.where === "rack") return pt("slot", pal);
+  return pt(sg ? sg.pts[sg.pts.length - 1] : "retEnd", pal);
+}
+function poly(c, f) {
+  const d = [0];
+  for (let i = 1; i < c.length; i++) d.push(d[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
+  const want = f * (d[d.length - 1] || 1);
+  for (let i = 1; i < c.length; i++) if (d[i] >= want) { const u = (want - d[i - 1]) / ((d[i] - d[i - 1]) || 1); return [c[i - 1][0] + u * (c[i][0] - c[i - 1][0]), c[i - 1][1] + u * (c[i][1] - c[i - 1][1])]; }
+  return c[c.length - 1];
+}
+
+// ---------- static drawing ----------
+function drawStatic() {
+  const n = L.p.stations, nl = L.p.lines, sv = $("mimic");
+  const belt = (x1, y, x2) => `<rect x="${Math.min(x1, x2)}" y="${y + 6}" width="${Math.abs(x2 - x1)}" height="8" rx="4" fill="var(--belt)" stroke="var(--steel)"/>`;
+  let h = `<defs><g id="palg"><rect x="-21" y="2" width="42" height="7" rx="2" fill="var(--pal)"/></g></defs>`;
+  // Line 4
+  h += `<text class="lbl" x="${X_D2}" y="${Y_INSP - 40}">Line 4: inspection and packaging (VFD 8)</text>` + belt(X_D2 - 20, Y_INSP, X_L2 + 22);
+  const m = L.I.length, gs = S.inspGroups(m), gn = ["I1 electrical test", "I2 functional", "I3 visual", "I4 label and pack"];
+  for (let j = 0; j < m; j++) h += `<rect id="is${j}" x="${inX(j) - 17}" y="${Y_INSP + 18}" width="34" height="6" rx="2" fill="var(--idle)"/><text class="stn" x="${inX(j)}" y="${Y_INSP + 36}" text-anchor="middle">${j + 1}</text>`;
+  let j0 = 0;
+  gs.forEach((c, g) => { if (!c) return; const a = inX(j0) - 18, b = inX(j0 + c - 1) + 18; h += `<path d="M${a} ${Y_INSP + 42} v4 H${b} v-4" fill="none" stroke="var(--frame)"/><text class="sm" x="${(a + b) / 2}" y="${Y_INSP + 59}" text-anchor="middle">${gn[g]}</text>`; j0 += c; });
+  h += `<rect x="${X_L2 + 56}" y="${Y_INSP - 22}" width="34" height="28" rx="3" fill="#c8a06a" stroke="#8a6a3e"/><text class="sm" x="${X_L2 + 73}" y="${Y_INSP + 22}" text-anchor="middle">packed</text><text class="sm" id="packN" x="${X_L2 + 73}" y="${Y_INSP + 36}" text-anchor="middle"></text>`;
+  // Lifter 2 + return
+  h += `<rect x="${X_L2 - 28}" y="${Y_INSP - 26}" width="56" height="${108 - Y_INSP + 44}" rx="5" fill="none" stroke="var(--frame)" stroke-width="2"/><text class="stn" x="${X_L2}" y="${Y_INSP - 32}" text-anchor="middle">Lifter 2</text>`;
+  h += `<path d="M${X_L2} 116 H${X_R} V${Y_RET + 8} H${X_L1}" fill="none" stroke="var(--steel)" stroke-width="3" stroke-dasharray="7 6"/>`;
+  h += belt(X_L1 - 22, Y_RET, 1150);
+  h += `<text class="sm" x="${(X_L1 + 1150) / 2}" y="${Y_RET + 30}" text-anchor="middle">Empty pallets return to Lifter 1: return conveyors 1–3 (VFD 23–25), pop-ups 1–2 (VFD 26/27)</text><text class="sm" id="waitN" x="1150" y="${Y_RET + 30}" text-anchor="end"></text>`;
+  // Elevators
+  const top = rowY(0) - 30, bot = rowY(nl - 1) + 30;
+  h += `<rect x="${X_E2 - 30}" y="${Y_INSP - 26}" width="60" height="${bot - Y_INSP + 26}" rx="6" fill="none" stroke="var(--frame)" stroke-width="2"/><text class="stn" x="${X_E2}" y="${Y_INSP - 48}" text-anchor="middle">Elevator 2</text><text class="sm" x="${X_E2}" y="${Y_INSP - 34}" text-anchor="middle">+ Diverter 2</text>`;
+  h += `<rect x="${X_E1 - 30}" y="${top}" width="60" height="${Y_ASM + 30 - top}" rx="6" fill="none" stroke="var(--frame)" stroke-width="2"/><text class="stn" x="${X_E1}" y="${top - 8}" text-anchor="middle">Elevator 1</text>`;
+  h += `<text class="sm" x="${X_E1}" y="${Y_ASM + 48}" text-anchor="middle">Diverter 1</text>`;
+  // Rack
+  h += `<text class="lbl" x="${RX0}" y="${top - 8}">Aging rack: ${nl} lines × 5 panels × 3 pallets = ${nl * 15} positions</text>`;
+  for (let i = 0; i < nl; i++) {
+    const y = rowY(i);
+    h += belt(RX0 - 6, y, slotX(14) + SW / 2 + 6);
+    h += `<text class="stn" x="${RX0 - 14}" y="${y + 4}" text-anchor="end">${i + 1}</text>`;
+    for (let k = 0; k < 5; k++) h += `<circle id="lamp${i}_${k}" cx="${slotX(k * 3) - SW / 2 + 4}" cy="${y - 20}" r="3.5" fill="var(--idle)"/>`;
+  }
+  // Line 1
+  h += `<text class="lbl" x="${stX(0) - 20}" y="${Y_ASM - 38}">Line 1: assembly, ${n} stations (VFD 7)</text>` + belt(X_L1 - 20, Y_ASM, X_E1 + 24);
+  for (let i = 0; i < n; i++) h += `<rect id="st${i}" x="${stX(i) - 19}" y="${Y_ASM + 18}" width="38" height="6" rx="2" fill="var(--idle)"/><text class="stn" x="${stX(i)}" y="${Y_ASM + 38}" text-anchor="middle">S${i + 1}</text>`;
+  h += `<rect x="${X_L1 - 26}" y="${Y_ASM - 26}" width="52" height="${Y_RET - Y_ASM + 44}" rx="5" fill="none" stroke="var(--frame)" stroke-width="2"/><text class="stn" x="${X_L1}" y="${Y_ASM - 32}" text-anchor="middle">Lifter 1</text>`;
+  h += `<rect id="car1" x="${X_E1 - 26}" y="0" width="52" height="34" rx="3" fill="none" stroke="var(--frame)" stroke-width="2"/><rect id="car2" x="${X_E2 - 26}" y="0" width="52" height="34" rx="3" fill="none" stroke="var(--frame)" stroke-width="2"/>`;
+  h += `<g id="pals"></g>`;
+  sv.innerHTML = h;
+  const g = $("pals"); G = [];
+  for (const pal of L.P) {
+    const e = document.createElementNS(NS, "g");
+    e.innerHTML = `<use href="#palg"/><rect class="b" x="-14" y="-17" width="28" height="19" rx="2" stroke="var(--steel)" stroke-width="1"/><rect class="f" x="-13" y="-16" width="0" height="17" fill="var(--work)"/><rect x="-6" y="-13" width="12" height="4" rx="1" fill="#2a3340" opacity=".8"/>`;
+    g.appendChild(e); G.push({ e: e, b: e.querySelector(".b"), f: e.querySelector(".f"), x: null, y: null });
+  }
+}
+
+// ---------- dynamic drawing ----------
+const col = { idle: "var(--idle)", work: "var(--work)", blocked: "var(--amber)" };
+function drawDynamic() {
+  const n = L.p.stations;
+  for (let i = 0; i < n; i++) $("st" + i).setAttribute("fill", col[L.stState[i]]);
+  for (let j = 0; j < L.inState.length; j++) $("is" + j).setAttribute("fill", col[L.inState[j]]);
+  for (let i = 0; i < L.p.lines; i++) {
+    const ln = L.rack.lines[i];
+    for (let k = 0; k < 5; k++) {
+      const pn = ln[k];
+      $("lamp" + i + "_" + k).setAttribute("fill", !pn ? "var(--idle)" : pn.doneAt != null ? "var(--green)" : pn.on != null ? "var(--amber)" : "var(--inv)");
+    }
+  }
+  let c1 = Y_ASM - 17, c2 = rowY(0) - 17;
+  L.P.forEach((pal, i) => {
+    const g = G[i]; let [x, y] = palPos(pal);
+    const moving = pal.seg && L.env.now < pal.seg.t1;
+    if (g.x !== null && !moving) { const dx = x - g.x, dy = y - g.y; if (Math.hypot(dx, dy) < 400) { x = g.x + dx * 0.35; y = g.y + dy * 0.35; } }
+    g.x = x; g.y = y;
+    g.e.setAttribute("transform", `translate(${x.toFixed(1)},${(y - 3).toFixed(1)})`);
+    if (pal.where === "elev1" || pal.where === "elev1wait") c1 = y - 20;
+    if (pal.where === "elev2") c2 = y - 20;
+    let fill = "none", show = pal.inv, f = 0;
+    if (pal.inv) {
+      const s = pal.where === "rack" ? L.slotPos(pal) : null;
+      if (s) fill = s.state === "on" ? "var(--amber)" : s.state === "done" ? "var(--green)" : "var(--inv)";
+      else if (pal.where[0] === "S" || pal.where === "lifter1") { fill = "var(--inv)"; f = pal.build; }
+      else if (pal.where === "div1" || pal.where.startsWith("elev1")) fill = "var(--inv)";
+      else fill = pal.fail ? "var(--red)" : "var(--green)";
+    }
+    g.b.setAttribute("fill", fill); g.b.style.display = show ? "" : "none";
+    g.f.style.display = show && f > 0 ? "" : "none"; g.f.setAttribute("width", (26 * f).toFixed(1));
+    g.e.children[3].style.display = show ? "" : "none";
+  });
+  $("car1").setAttribute("y", c1); $("car2").setAttribute("y", c2);
+  $("waitN").textContent = `Pallets waiting at Lifter 1: ${L.waitL1.length}`;
+}
+
+// ---------- KPIs and charts ----------
+const fmtT = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+const fmtHM = (s) => s == null ? "–" : `${Math.floor(s / 3600)} h ${String(Math.round(s / 60) % 60).padStart(2, "0")} m`;
+function constraint(st) {
+  const cap = L.p.lines * 15;
+  const bi = st.busy.indexOf(Math.max(...st.busy));
+  if (st.output === 0) return ["Filling", "line still loading"];
+  if (st.rackRecent >= 0.93 * cap) return ["Aging rack", `${Math.round(100 * st.rackRecent / cap)} % full, sets the pace`];
+  return [`S${bi + 1}`, `${Math.round(100 * st.busy[bi])} % busy, rack not full`];
+}
+function kpis() {
+  const st = L.stats(), cap = L.p.lines * 15, c = constraint(st);
+  const items = [
+    ["Finished", st.output, `${st.passed} pass · ${st.failed} fail`],
+    ["Last hour", st.lastHour + " /h", `run average ${st.perHour.toFixed(1)} /h`],
+    ["Aging rack", `${L.rack.inRack}/${cap}`, `${L.rack.powered} powered, ${L.rack.powered * L.p.kw} kW load`],
+    ["Lead time", fmtHM(st.lead), "S1 load to I4 unload"],
+    ["Units on line", L.wip, `${L.p.pallets} pallets in loop`],
+    ["Constraint", c[0], c[1]],
+  ];
+  $("kpis").innerHTML = items.map((k, i) => `<div class="k${i === 5 ? " hot" : ""}"><span>${k[0]}</span><b>${k[1]}</b><span>${k[2]}</span></div>`).join("");
+  $("clock").firstChild.nodeValue = fmtT(L.env.now - L.t0);
+  $("clockNote").textContent = L.warm ? "simulated time after 6 h warm-up" : "simulated time from empty line";
+  $("packN").textContent = st.output;
+  return st;
+}
+const tip = $("tip");
+function showTip(e, t) { tip.textContent = t; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 12, innerWidth - 180) + "px"; tip.style.top = e.clientY - 30 + "px"; }
+function hideTip() { tip.style.opacity = 0; }
+function bars(sv, vals, target, labelX) {
+  const W = sv.clientWidth, H = sv.clientHeight; if (!W) return;
+  const m = { l: 30, r: 8, t: 14, b: 22 }, w = W - m.l - m.r, h = H - m.t - m.b;
+  const max = Math.max(target * 1.15, ...vals, 1), y = (v) => m.t + h - v / max * h, bw = w / Math.max(vals.length, 1);
+  let s = "";
+  for (const t of [0, 10, 20, 30, 40].filter((t) => t <= max)) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--edge)"/><text class="axis" x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  vals.forEach((v, i) => {
+    const x = m.l + i * bw + 1, hh = Math.max(0, m.t + h - y(v));
+    s += `<rect data-t="Hour ${i + 1}: ${v} inverters" x="${x}" y="${y(v)}" width="${Math.max(1, bw - 2)}" height="${hh}" rx="${Math.min(4, bw / 4)}" fill="var(--frame)" opacity="${i === vals.length - 1 ? 0.45 : 1}"/>`;
+    if (vals.length <= 14 || i % 2 === 0) s += `<text class="axis" x="${x + bw / 2 - 1}" y="${H - 6}" text-anchor="middle">${i + 1}</text>`;
+  });
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(target)}" y2="${y(target)}" stroke="var(--green)" stroke-width="2" stroke-dasharray="5 4"/><text class="axis" x="${W - m.r}" y="${y(target) - 5}" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${target.toFixed(0)} /h capacity</text>`;
+  sv.innerHTML = s;
+}
+function lines(sv, smp, t0, cap) {
+  const W = sv.clientWidth, H = sv.clientHeight; if (!W) return;
+  const m = { l: 30, r: 10, t: 12, b: 22 }, w = W - m.l - m.r, h = H - m.t - m.b;
+  const T = Math.max(3600, (smp.length ? smp[smp.length - 1][0] : t0) - t0);
+  const x = (t) => m.l + (t - t0) / T * w, y = (v) => m.t + h - v / (cap * 1.05) * h;
+  let s = "";
+  for (const v of [0, cap / 3, 2 * cap / 3, cap]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--edge)"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  const stepH = Math.max(1, Math.ceil(T / 3600 / 8));
+  for (let k = 0; k <= T / 3600; k += stepH) s += `<text class="axis" x="${x(t0 + k * 3600)}" y="${H - 6}" text-anchor="middle">${k} h</text>`;
+  const path = (i) => smp.map((p, j) => (j ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[i]).toFixed(1)).join("");
+  if (smp.length > 1) s += `<path d="${path(1)}" fill="none" stroke="var(--amber)" stroke-width="2"/><path d="${path(2)}" fill="none" stroke="var(--work)" stroke-width="2" stroke-dasharray="4 3"/>`;
+  s += `<rect class="hit" x="${m.l}" y="${m.t}" width="${w}" height="${h}" fill="transparent"/>`;
+  sv.innerHTML = s;
+  sv.querySelector(".hit").onmousemove = (e) => {
+    const r = sv.getBoundingClientRect(), t = t0 + (e.clientX - r.left - m.l) / w * T;
+    let best = smp[0]; for (const p of smp) if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+    if (best) showTip(e, `${fmtT(best[0] - t0)}  in rack ${best[1]} · powered ${best[2]}`);
+  };
+  sv.querySelector(".hit").onmouseleave = hideTip;
+}
+function stationRows(st) {
+  $("cSt").innerHTML = st.busy.map((b, i) => {
+    const bl = st.blocked[i], id = Math.max(0, 1 - b - bl);
+    return `<div class="row" data-t="S${i + 1}: working ${Math.round(b * 100)} %, blocked ${Math.round(bl * 100)} %, starved ${Math.round(id * 100)} %"><span>S${i + 1}</span><div class="bar"><i style="width:${b * 100}%;background:var(--work)"></i><i style="width:${bl * 100}%;background:var(--amber)"></i><i style="width:${id * 100}%;background:var(--idle)"></i></div><span style="text-align:right">${Math.round(b * 100)} %</span></div>`;
+  }).join("");
+}
+function charts(st) {
+  const cap = L.p.lines * 15 / L.p.agingH;
+  bars($("cHour"), st.hourly, cap);
+  lines($("cRack"), st.samples, L.t0, L.p.lines * 15);
+  stationRows(st);
+  $("hHour").textContent = st.hourly.length > 1 ? `Output per hour: ${st.perHour.toFixed(1)} average` : "Output per hour";
+  $("hRack").textContent = st.samples.length > 30 ? `Aging rack fill: ${st.rackAvg.toFixed(1)} of ${L.p.lines * 15} on average` : "Aging rack fill";
+  const mx = Math.max(...st.busy);
+  $("hSt").textContent = `Station states: busiest ${Math.round(mx * 100)} %`;
+}
+document.addEventListener("mousemove", (e) => { const t = e.target.closest && e.target.closest("[data-t]"); if (t) showTip(e, t.dataset.t); else if (!e.target.closest(".hit")) hideTip(); });
+
+// ---------- validation ----------
+function validate() {
+  const n = P.stations, base = { stations: n, inspStations: P.inspStations, inspMean: 100, agingH: 3, lines: 6, pallets: 124, failRate: 0.02, seed: 11 };
+  const runs = [
+    S.runScenario(Object.assign({}, base), 12, 6),
+    S.runScenario(Object.assign({}, base), 10, 0),
+    S.runScenario(Object.assign({}, base, { slow: calib(n), slowMean: 140 }), 12, 6),
+    S.runScenario(Object.assign({}, base, { stationMean: 95 }), 12, 6),
+  ];
+  const desc = (r, i) => i === 1 ? `first ${r.hourly[3]} in hour 4, then ${Math.min(...r.hourly.slice(4))}–${Math.max(...r.hourly.slice(4))} /h` : `${r.perHour.toFixed(1)} /h`;
+  $("val").innerHTML = `<thead><tr><th>Scenario (${n} + ${P.inspStations} stations)</th><th class="n">Report output</th><th class="n">Model output</th><th class="n">Difference</th><th>Model rate</th><th class="n">Rack avg</th><th class="n">Lead time</th></tr></thead><tbody>` +
+    runs.map((r, i) => `<tr><td>${REPORT[i].name}</td><td class="n">${REPORT[i].out}</td><td class="n"><b>${r.output}</b></td><td class="n">${((r.output / REPORT[i].out - 1) * 100).toFixed(1)} %</td><td>${desc(r, i)}</td><td class="n">${r.rackAvg.toFixed(1)}</td><td class="n">${fmtHM(r.lead)}</td></tr>`).join("") + `</tbody>`;
+  const cts = [90, 100, 110, 120, 130, 140, 150, 160, 180];
+  const outs = cts.map((c) => S.runScenario(Object.assign({}, base, { slow: [Math.ceil(n / 2)], slowMean: c }), 12, 6).perHour);
+  const sv = $("cSlow");
+  const draw = () => {
+    const W = sv.clientWidth, H = sv.clientHeight; if (!W) return;
+    const m = { l: 30, r: 12, t: 12, b: 24 }, w = W - m.l - m.r, h = H - m.t - m.b;
+    const x = (c) => m.l + (c - 90) / 90 * w, y = (v) => m.t + h - (v - 15) / 17 * h;
+    let s = "";
+    for (const v of [15, 20, 25, 30]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--edge)"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (const c of [90, 120, 150, 180]) s += `<text class="axis" x="${x(c)}" y="${H - 6}" text-anchor="middle">${c} s</text>`;
+    s += `<path d="${cts.map((c, i) => (i ? "L" : "M") + x(c) + " " + y(Math.min(30, 3600 / c))).join("")}" fill="none" stroke="var(--mute)" stroke-dasharray="5 4"/>`;
+    s += `<path d="${cts.map((c, i) => (i ? "L" : "M") + x(c) + " " + y(outs[i])).join("")}" fill="none" stroke="var(--frame)" stroke-width="2"/>`;
+    s += cts.map((c, i) => `<circle data-t="Slowest station ${c} s: ${outs[i].toFixed(1)} /h" cx="${x(c)}" cy="${y(outs[i])}" r="5" fill="var(--frame)" stroke="var(--bg)" stroke-width="2"/>`).join("");
+    sv.innerHTML = s;
+  };
+  draw(); slowRO.disconnect(); slowRO = new ResizeObserver(draw); slowRO.observe(sv);
+}
+let slowRO = new ResizeObserver(() => {});
+
+// ---------- controls ----------
+function little() {
+  const cap = P.lines * 15, rate = 3600 / 120;
+  $("little").innerHTML = `Little's law: ${rate} inverters/h (2 min takt) × ${P.agingH} h aging = <b>${rate * P.agingH} positions needed</b>; installed ${P.lines} × 15 = <b>${cap}</b>, so the rack can release at most ${cap} ÷ ${P.agingH} h = <b>${(cap / P.agingH).toFixed(1)} per hour</b>.`;
+}
+function syncInputs() {
+  $("pStations").value = P.stations; $("pMean").value = P.stationMean; $("pSlow").value = P.slow.join(", ");
+  $("pSlowMean").value = P.slowMean; $("pInsp").value = P.inspMean; $("pInspN").value = P.inspStations; $("pAging").value = P.agingH; $("pLines").value = P.lines;
+  $("pPallets").value = P.pallets; $("pFail").value = P.failRate * 100; $("pStart").value = P.start; $("pSeed").value = P.seed; $("pKw").value = P.kw;
+  labels();
+}
+function labels() {
+  $("vStations").textContent = ""; $("vMean").textContent = P.stationMean + " s"; $("vSlowMean").textContent = P.slowMean + " s";
+  $("vInsp").textContent = P.inspMean + " s"; $("vAging").textContent = P.agingH + " h"; $("vLines").textContent = `${P.lines} (${P.lines * 15} positions)`;
+  $("vPallets").textContent = P.pallets; $("vFail").textContent = (P.failRate * 100).toFixed(1) + " %"; $("vKw").textContent = P.kw + " kW";
+  little();
+}
+function readInputs() {
+  P.stations = +$("pStations").value; P.stationMean = +$("pMean").value;
+  P.slow = $("pSlow").value.split(/[^0-9]+/).map(Number).filter((v) => v >= 1 && v <= P.stations);
+  P.slowMean = +$("pSlowMean").value; P.inspMean = +$("pInsp").value; P.inspStations = +$("pInspN").value; P.agingH = +$("pAging").value; P.lines = +$("pLines").value;
+  P.pallets = +$("pPallets").value; P.failRate = +$("pFail").value / 100; P.start = +$("pStart").value; P.seed = Math.max(1, +$("pSeed").value || 11); P.kw = +$("pKw").value;
+  labels();
+}
+function reset() {
+  L = new S.Line({ stations: P.stations, stationMean: P.stationMean, slow: P.slow, slowMean: P.slowMean, inspMean: P.inspMean, inspStations: P.inspStations, agingH: P.agingH, lines: P.lines, pallets: P.pallets, failRate: P.failRate, seed: P.seed, kw: P.kw });
+  L.warm = P.start > 0;
+  if (P.start) L.env.run(P.start * 3600);
+  L.markStart();
+  drawStatic(); G.forEach((g) => (g.x = null));
+  if (window.View3D && view === "3d") { try { View3D.build(L); } catch (e) { console.error(e); setViewMode("2d"); } }
+  drawDynamic(); charts(kpis());
+}
+let timer = 0;
+$("params").addEventListener("input", (e) => {
+  const old = P.stations + "/" + P.inspStations; readInputs();
+  clearTimeout(timer); timer = setTimeout(() => { reset(); if (P.stations + "/" + P.inspStations !== old) validate(); }, 250);
+});
+$("speeds").innerHTML = [1, 10, 60, 300, 1800, 7200].map((v) => `<button data-s="${v}" aria-pressed="${v === speed}">${v}×</button>`).join("");
+$("speeds").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; speed = +b.dataset.s; for (const x of $("speeds").children) x.setAttribute("aria-pressed", x === b); };
+$("presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}" aria-pressed="${i === 0}">${p.label}</button>`).join("");
+$("presets").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return; const s = PRESETS[+b.dataset.i].set;
+  Object.assign(P, { stationMean: s.stationMean, start: s.start, slow: s.slow === "calib" ? calib(P.stations) : s.slow, slowMean: s.slowMean || P.slowMean, inspMean: 100, agingH: 3, lines: 6, pallets: 124, failRate: 0.02, seed: 11 });
+  for (const x of $("presets").children) x.setAttribute("aria-pressed", x === b);
+  syncInputs(); reset();
+};
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
+$("reset").onclick = () => reset();
+$("skip").onclick = () => { L.env.run(L.env.now + 3600); drawDynamic(); charts(kpis()); };
+
+function frame(t) {
+  const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+  if (playing) {
+    L.env.run(L.env.now + dt * speed);
+    if (view === "2d") drawDynamic();
+    dirty += dt; if (dirty > 0.4) { dirty = 0; charts(kpis()); }
+  }
+  if (view === "3d") View3D.update(dt);
+  requestAnimationFrame(frame);
+}
+let built3d = false;
+function setViewMode(v) {
+  view = v;
+  $("v3d").hidden = v !== "3d"; $("v3d").style.display = v === "3d" ? "" : "none"; $("mimicWrap").hidden = v !== "2d";
+  $("cams").style.display = v === "3d" ? "" : "none"; $("lblBtn").style.display = v === "3d" ? "" : "none";
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === v);
+  if (v === "3d") View3D.build(L); else drawDynamic();
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b && (b.dataset.v === "2d" || (window.View3D && hasGL()))) { try { setViewMode(b.dataset.v); } catch (err) { setViewMode("2d"); } } };
+$("cams").onclick = (e) => { const b = e.target.closest("button"); if (b) View3D.setView(b.dataset.c); };
+$("lblBtn").onclick = () => { const on = $("lblBtn").getAttribute("aria-pressed") !== "true"; $("lblBtn").setAttribute("aria-pressed", on); $("lblBtn").textContent = on ? "Labels on" : "Labels off"; View3D.setLabels(on); };
+const chartRO = new ResizeObserver(() => L && charts(L.stats()));
+["cHour", "cRack"].forEach((id) => chartRO.observe($(id)));
+
+syncInputs(); reset();
+if (view === "2d") setViewMode("2d");
+requestAnimationFrame(frame);
+setTimeout(validate, 50);
+}
+</script>
+</body>
+</html>

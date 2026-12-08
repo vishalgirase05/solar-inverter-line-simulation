@@ -1,0 +1,28 @@
+
+=== 18 assembly stations, 15 inspection stations, seed 11 ===
+Scenario                                       Output    /h  Pass Fail Rack avg   Lead time  Stn busy  Xfer busy  Hourly
+Running line, 12 h (stations 110 s)               350  29.2   343    7     88.7  4 h 08 min  89- 90%   6- 12%  [30, 28, 30, 29, 29, 29, 29, 29, 30, 29, 29, 29]
+Empty line (cold start), 10 h                     172  17.2   168    4     88.7  4 h 08 min  84- 89%   4- 11%  [0, 0, 0, 0, 26, 29, 30, 28, 30, 29]
+Calibration stations slowed to 140 s, 12 h        287  23.9   282    5     73.2  4 h 16 min  73- 93%   5- 10%  [24, 24, 23, 25, 23, 25, 24, 23, 24, 23, 25, 24]
+All stations at 95 s, 12 h                        353  29.4   347    6     89.1  4 h 08 min  77- 78%   7- 12%  [27, 29, 32, 29, 28, 31, 31, 26, 32, 32, 24, 32]
+
+=== 15 assembly stations, 15 inspection stations, seed 11 ===
+Scenario                                       Output    /h  Pass Fail Rack avg   Lead time  Stn busy  Xfer busy  Hourly
+Running line, 12 h (stations 110 s)               352  29.3   347    5     88.8  4 h 02 min  89- 90%   6- 12%  [30, 29, 29, 29, 30, 29, 29, 29, 30, 29, 29, 30]
+Empty line (cold start), 10 h                     175  17.5   171    4     88.8  4 h 02 min  85- 89%   4- 12%  [0, 0, 0, 0, 29, 29, 30, 29, 29, 29]
+Calibration stations slowed to 140 s, 12 h        287  23.9   279    8     73.1  4 h 09 min  73- 93%   5- 10%  [23, 25, 24, 23, 24, 24, 24, 24, 24, 24, 24, 24]
+All stations at 95 s, 12 h                        353  29.4   348    5     89.1  4 h 03 min  77- 78%   7- 12%  [25, 31, 32, 26, 30, 33, 27, 29, 32, 29, 27, 32]
+
+=== 18 assembly stations, 4 inspection stations, seed 11 ===
+Scenario                                       Output    /h  Pass Fail Rack avg   Lead time  Stn busy  Xfer busy  Hourly
+Running line, 12 h (stations 110 s)               350  29.2   344    6     88.7  3 h 48 min  89- 89%   6- 12%  [29, 29, 29, 29, 29, 30, 29, 29, 29, 29, 30, 29]
+Empty line (cold start), 10 h                     181  18.1   178    3     88.7  3 h 48 min  84- 90%   4- 11%  [0, 0, 0, 6, 30, 29, 29, 29, 29, 29]
+Calibration stations slowed to 140 s, 12 h        287  23.9   286    1     73.1  3 h 56 min  72- 93%   5- 10%  [24, 24, 24, 25, 23, 24, 24, 23, 24, 24, 24, 24]
+All stations at 95 s, 12 h                        353  29.4   347    6     89.1  3 h 49 min  77- 78%   7- 12%  [25, 31, 32, 25, 31, 33, 24, 32, 32, 25, 31, 32]
+
+=== 15 assembly stations, 4 inspection stations, seed 11 ===
+Scenario                                       Output    /h  Pass Fail Rack avg   Lead time  Stn busy  Xfer busy  Hourly
+Running line, 12 h (stations 110 s)               350  29.2   340   10     88.7  3 h 42 min  89- 90%   6- 12%  [30, 28, 30, 29, 29, 29, 30, 29, 29, 29, 29, 29]
+Empty line (cold start), 10 h                     185  18.5   182    3     88.8  3 h 42 min  85- 89%   4- 12%  [0, 0, 0, 9, 30, 29, 30, 28, 30, 29]
+Calibration stations slowed to 140 s, 12 h        287  23.9   283    4     73.1  3 h 49 min  73- 93%   5- 10%  [24, 24, 24, 24, 24, 24, 24, 24, 24, 23, 24, 24]
+All stations at 95 s, 12 h                        353  29.4   344    9     89.1  3 h 43 min  77- 78%   7- 12%  [24, 32, 33, 24, 32, 32, 24, 32, 32, 24, 32, 32]
