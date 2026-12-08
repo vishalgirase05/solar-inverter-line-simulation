@@ -32,6 +32,8 @@ Stations are blocking with no buffer between them, as with the stopper and limit
 
 ## Running the web simulator
 
+**Online:** open **[vishalgirase05.github.io/solar-inverter-line-simulation](https://vishalgirase05.github.io/solar-inverter-line-simulation/)**. Nothing to install.
+
 **Easiest:** download [`dist/solar-inverter-line-simulator.html`](dist/solar-inverter-line-simulator.html) and double-click it. It is a single self-contained file that works offline in Chrome, Edge or Firefox.
 
 **From source:** open `web/index.html` in a browser. It needs `engine.js`, `view3d.js` and `lib/` next to it, so clone or download the whole folder. You can also serve it locally:
@@ -82,6 +84,10 @@ web/            browser simulator (index.html, engine.js, view3d.js, lib/)
 python/         SimPy model, results.txt, plots/
 dist/           single-file build of the web simulator
 ```
+
+## Licence
+
+The code is released under the [MIT Licence](LICENSE).
 
 ## Credits
 
